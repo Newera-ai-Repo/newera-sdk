@@ -475,9 +475,11 @@ print(result.text, result.audio_seconds)                                     # a
 ```
 
 `transcribe(file, *, language=None, prompt=None, vad=True, response_format="json", temperature=None)` returns
-`Transcription(text, audio_seconds)`. Send `language="ar"` (or `"en"`): the language is not detected. With `vad=True`
+`Transcription(text, audio_seconds)`. Leave `language` out and it is detected from the audio, or send a two-letter code
+(`ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi`, `zh`) to fix it; a code with a region
+(`ar-SA`) is read as `ar`, any other value raises `InvalidRequest`. `prompt` is accepted but has no effect. With `vad=True`
 (the default) a clip with no speech returns `""` without running the model, and is still billed for its length; pass
-`vad=False` if you already remove silence. Files are wav, mp3, m4a, ogg, flac or webm, up to 25 MB. Errors raise the same
+`vad=False` if you already remove silence. Files are wav, mp3, m4a, ogg, flac or webm, up to 25 MB and 60 minutes. Errors raise the same
 exceptions as the rest of the SDK (`AuthenticationError`, `InsufficientQuota`, `NotEnabled`, `RateLimited`, `InvalidRequest`).
 
 ### Live: `client.audio.transcribe_stream`
