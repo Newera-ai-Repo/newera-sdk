@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.2
+
+Documentation only; no code change. Speech to text now detects the language when it is left out and reads 14 languages.
+
+Changed
+* `client.audio.transcribe`: the docstring, README and example no longer say the language is not detected. Leave `language`
+  out to detect it, or send one of `ar de el en es fr it ja ko nl pl pt vi zh`; files may be up to 25 MB and 60 minutes.
+  `prompt` is still accepted and has no effect. Streaming transcription still takes `ar` or `en`.
+
 ## 0.10.1
 
 Per-word `approximate`. Additive and backward compatible: older servers do not send the field and it reads False.

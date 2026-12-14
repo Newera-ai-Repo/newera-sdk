@@ -63,11 +63,12 @@ class Audio:
     async def transcribe(self, file, *, language: str | None = None, prompt: str | None = None, vad: bool = True,
                          response_format: str = "json", temperature: float | None = None,
                          model: str = stt.MODEL) -> "stt.Transcription":
-        """Speech to text for a file (`POST /v1/audio/transcriptions`, up to 25 MB; wav, mp3, m4a, ogg, flac, webm).
+        """Speech to text for a file (`POST /v1/audio/transcriptions`, up to 25 MB and 60 minutes; wav, mp3, m4a, ogg, flac, webm).
 
-        file             a path, the bytes, or a binary file object.
-        language         "ar" or "en". Send "ar" for Arabic: the language is not detected.
-        prompt           words to help the model (names, terms).
+        file             a path, the bytes, or a binary file object (up to 25 MB and 60 minutes).
+        language         a two-letter code: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi or zh. Leave it out
+                         and the language is detected from the audio ("auto" means the same). Streaming uses ar or en.
+        prompt           accepted for compatibility with other clients; it has no effect on the transcript.
         vad              True (default): a clip with no speech returns "" without running the model (it is still billed
                          for its length). False if you already remove silence.
         response_format  "json" (default) or "text"; `Transcription.text` is the text either way.
