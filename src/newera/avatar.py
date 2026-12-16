@@ -28,6 +28,7 @@ import contextlib
 import dataclasses
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,23 @@ QUALITIES = ("instant", "balanced", "studio")      # the voice's speed/quality t
 VIDEO_FORMATS = ("h264", "jpeg")
 OUTPUTS = ("original", "square")
 TRANSPORTS = ("livekit", "websocket")
+# The languages a call can be fixed to (the same 14 as speech to text). Left out (None) or "auto", the call follows
+# whatever language the caller speaks.
+LANGUAGES = ("ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh")
+
+
+def normalize_language(language: str | None) -> str | None:
+    """The code to send, or None to let the call follow the caller (None, "" and "auto"). Any case and a region suffix
+    ("pt-BR", "zh_Hans") are accepted, as the server accepts them. Anything else raises ValueError."""
+    if language is None or (isinstance(language, str) and language.strip().lower() in ("", "auto")):
+        return None
+    if isinstance(language, str):
+        value = language.strip().lower()
+        if re.fullmatch(r"[a-z]{2}(?:[-_][a-z0-9]{2,8})*", value) and value[:2] in LANGUAGES:
+            return value[:2]
+    raise ValueError('language must be "auto" (or None) or one of %s, not %r' % (", ".join(LANGUAGES), language))
+
+
 DEFAULT_TRANSPORT = "livekit"       # media in a LiveKit room; "websocket" puts the video chunks on the socket
 DEFAULT_VIDEO_FORMAT = "h264"
 DEFAULT_OUTPUT = "original"
@@ -941,7 +959,8 @@ class Avatar:
         image          ... or your own: a path, bytes, base64 or data URL of a JPEG, PNG or WebP of one person who
                        agreed to be animated. Replaces `avatar`. `face_crop=False` if it is already a head shot.
         voice          "male" or "female", independent of the face.
-        language       "ar" or "en" to fix the call's language; None detects it on every turn.
+        language       one of "ar de el en es fr it ja ko nl pl pt vi zh" to fix the call's language; None (or "auto")
+                       follows whatever language the caller speaks, turn by turn.
         model          "newera-s2s" or "newera-s2s-mini".
         idle_video     also stream the face while it listens (about ten times the data).
         record         keep every frame and its audio so `call.save_mp4()` works (about 1 MB per second of video).
@@ -982,8 +1001,7 @@ class Avatar:
             _check_output(output)
         if voice is not None and voice not in VOICES:
             raise ValueError("voice must be one of %s, not %r" % (", ".join(VOICES), voice))
-        if language not in (None, "auto", "ar", "en"):
-            raise ValueError('language must be "ar", "en" or None (detect), not %r' % (language,))
+        language = normalize_language(language)
         if isinstance(client_secret, ClientSecret):
             mode = mode or client_secret.mode
             video_format = video_format or client_secret.video_format
@@ -1090,7 +1108,8 @@ def build_session(*, avatar: str = "lama", voice: str | None = "female", languag
         s["instructions"] = instructions
     if input_sample_rate != AUDIO_RATE:
         s["input_audio_sample_rate"] = input_sample_rate
-    if language and language != "auto":
+    language = normalize_language(language)
+    if language:
         newera = dict(s.get("newera") or {})
         newera["detect_language"] = language
         s["newera"] = newera

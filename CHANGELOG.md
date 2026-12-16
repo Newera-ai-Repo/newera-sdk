@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0
+
+Voice calls in 14 languages. Additive: `language=None` and the `ar` / `en` you already send behave as before.
+
+Changed
+* `client.avatar.connect(language=...)`, `build_session(language=...)`, `talk(language=...)` and `newera talk --language`
+  accept `ar de el en es fr it ja ko nl pl pt vi zh` (any case, a region suffix such as `pt-BR` is read as `pt`) and
+  `"auto"`. Before, only `ar` and `en` were accepted and anything else raised `ValueError`. Another value still raises
+  `ValueError` before a request is sent.
+* With no language (the default, or `"auto"`) the call follows whatever language the caller speaks, turn by turn, in
+  any of the 14 languages; before, it chose between Arabic and English only.
+* `newera.LANGUAGES` lists the 14 codes. Needs the Newera Core release that accepts them (an older server answers a
+  language other than `ar` / `en` with an `invalid_value` error event).
+
 ## 0.11.0
 
 Word-level timestamps in speech to text. Additive: existing calls behave as before. Needs the Newera Core release that
