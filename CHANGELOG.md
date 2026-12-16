@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.0
+
+Word-level timestamps in speech to text. Additive: existing calls behave as before. Needs the Newera Core release that
+accepts `response_format="verbose_json"` for `newera-stt` (an older server refuses it with `InvalidRequest`).
+
+Added
+* `client.audio.transcribe(..., response_format="verbose_json", timestamp_granularities=["word"])`: `Transcription.words`
+  is a list of `TranscriptionWord(word, start, end)`, times in seconds from the start of your clip (about 80 ms
+  resolution). `Transcription` also gains `language` (the code you sent, `"auto"` when you left it to detection),
+  `duration` and `segments` (always `[]`: segment timestamps are not available); all default to empty/None for
+  `json` and `text`.
+* `timestamp_granularities` takes `"word"` and `"segment"`, and only with `verbose_json`; anything else raises
+  `ValueError` before a request is sent.
+* `examples/stt_file.py --words` prints each word with its times.
+
 ## 0.10.2
 
 Documentation only; no code change. Speech to text now detects the language when it is left out and reads 14 languages.

@@ -32,18 +32,35 @@ import websockets
 from .avatar import error_for
 
 MODEL = "newera-stt"
-RESPONSE_FORMATS = ("json", "text")
+RESPONSE_FORMATS = ("json", "text", "verbose_json")
+TIMESTAMP_GRANULARITIES = ("word", "segment")
 SAMPLE_RATES = (8000, 16000, 24000, 48000)
 
 
 # ------------------------------------------------------------------------------------------------ files
 
 @dataclasses.dataclass
+class TranscriptionWord:
+    """One word of a transcript with its time in seconds from the start of your clip (about 80 ms resolution)."""
+    word: str
+    start: float
+    end: float
+
+
+@dataclasses.dataclass
 class Transcription:
     """The result of `client.audio.transcribe`. `text` is "" for a clip without speech (vad on).
-    `audio_seconds` is the billed length from the `x-newera-audio-seconds` header, None when the server did not send it."""
+    `audio_seconds` is the billed length from the `x-newera-audio-seconds` header, None when the server did not send it.
+
+    With `response_format="verbose_json"` the rest is filled in: `language` (the code you sent; "auto" when you left it
+    to detection), `duration` (seconds), `segments` (always [] today: segment timestamps are not available) and, when
+    you asked for `timestamp_granularities=["word"]`, `words` (a list of `TranscriptionWord`; None when not asked)."""
     text: str
     audio_seconds: float | None = None
+    language: str | None = None
+    duration: float | None = None
+    segments: list = dataclasses.field(default_factory=list)
+    words: list[TranscriptionWord] | None = None
 
     def __str__(self) -> str:
         return self.text
@@ -92,7 +109,8 @@ def _multipart(fields: dict, filename: str, data: bytes) -> tuple[bytes, str]:
     boundary = "newera" + uuid.uuid4().hex
     parts = []
     for key, value in fields.items():
-        parts.append(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (boundary, key, value)).encode())
+        for one in (value if isinstance(value, (list, tuple)) else [value]):      # a list is one field per value
+            parts.append(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (boundary, key, one)).encode())
     safe = filename.replace('"', "").replace("\r", "").replace("\n", "")
     parts.append(('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\n'
                   "Content-Type: application/octet-stream\r\n\r\n" % (boundary, safe)).encode())
@@ -101,7 +119,7 @@ def _multipart(fields: dict, filename: str, data: bytes) -> tuple[bytes, str]:
     return b"".join(parts), "multipart/form-data; boundary=" + boundary
 
 
-def _fields(language, prompt, vad, response_format, temperature, model) -> dict:
+def _fields(language, prompt, vad, response_format, temperature, model, timestamp_granularities=None) -> dict:
     if response_format not in RESPONSE_FORMATS:
         raise ValueError("response_format must be one of %s, not %r" % (", ".join(RESPONSE_FORMATS), response_format))
     if not isinstance(vad, bool):
@@ -111,6 +129,17 @@ def _fields(language, prompt, vad, response_format, temperature, model) -> dict:
         fields["language"] = language
     if prompt is not None:
         fields["prompt"] = prompt
+    if timestamp_granularities is not None:
+        if isinstance(timestamp_granularities, str):
+            timestamp_granularities = [timestamp_granularities]
+        granularities = list(dict.fromkeys(timestamp_granularities))
+        bad = [g for g in granularities if g not in TIMESTAMP_GRANULARITIES]
+        if bad:
+            raise ValueError("timestamp_granularities must be from %s, not %r" % (", ".join(TIMESTAMP_GRANULARITIES), bad[0]))
+        if granularities and response_format != "verbose_json":
+            raise ValueError("timestamp_granularities needs response_format=\"verbose_json\"")
+        if granularities:
+            fields["timestamp_granularities[]"] = granularities
     if temperature is not None:
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not 0 <= temperature <= 1:
             raise ValueError("temperature must be a number from 0 to 1, not %r" % (temperature,))
@@ -119,8 +148,8 @@ def _fields(language, prompt, vad, response_format, temperature, model) -> dict:
 
 
 def transcribe_blocking(client, source, *, language=None, prompt=None, vad=True, response_format="json",
-                        temperature=None, model=MODEL) -> Transcription:
-    fields = _fields(language, prompt, vad, response_format, temperature, model)
+                        temperature=None, model=MODEL, timestamp_granularities=None) -> Transcription:
+    fields = _fields(language, prompt, vad, response_format, temperature, model, timestamp_granularities)
     data, name = _read_input(source)
     if not client.api_key:
         raise error_for("invalid_api_key", "No API key. Pass Newera(api_key=...) or set NEWERA_API_KEY.", http_status=401)
@@ -150,6 +179,14 @@ def transcribe_blocking(client, source, *, language=None, prompt=None, vad=True,
     except ValueError:
         audio_seconds = None
     text = raw.decode("utf-8", "replace")
+    if response_format == "verbose_json":
+        try:
+            body = json.loads(text)
+            if not isinstance(body, dict):
+                raise ValueError("not an object")
+        except ValueError as exc:
+            raise error_for("bad_response", "The server did not return JSON.") from exc
+        return _verbose(body, audio_seconds)
     if response_format == "json":
         try:
             text = json.loads(text).get("text") or ""
@@ -158,6 +195,22 @@ def transcribe_blocking(client, source, *, language=None, prompt=None, vad=True,
     else:
         text = text.strip()
     return Transcription(text=text, audio_seconds=audio_seconds)
+
+
+def _number(value) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _verbose(body: dict, audio_seconds: float | None) -> Transcription:
+    words = None
+    if isinstance(body.get("words"), list):
+        words = [TranscriptionWord(word=w["word"], start=_number(w.get("start")) or 0.0, end=_number(w.get("end")) or 0.0)
+                 for w in body["words"] if isinstance(w, dict) and isinstance(w.get("word"), str)]
+    return Transcription(text=body.get("text") or "", audio_seconds=audio_seconds,
+                         language=body.get("language") if isinstance(body.get("language"), str) else None,
+                         duration=_number(body.get("duration")),
+                         segments=body.get("segments") if isinstance(body.get("segments"), list) else [],
+                         words=words)
 
 
 # ---------------------------------------------------------------------------------------------- streaming
