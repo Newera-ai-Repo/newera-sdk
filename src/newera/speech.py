@@ -62,7 +62,7 @@ class Audio:
 
     async def transcribe(self, file, *, language: str | None = None, prompt: str | None = None, vad: bool = True,
                          response_format: str = "json", temperature: float | None = None,
-                         model: str = stt.MODEL) -> "stt.Transcription":
+                         model: str = stt.MODEL, timestamp_granularities: "list[str] | None" = None) -> "stt.Transcription":
         """Speech to text for a file (`POST /v1/audio/transcriptions`, up to 25 MB and 60 minutes; wav, mp3, m4a, ogg, flac, webm).
 
         file             a path, the bytes, or a binary file object (up to 25 MB and 60 minutes).
@@ -71,7 +71,11 @@ class Audio:
         prompt           accepted for compatibility with other clients; it has no effect on the transcript.
         vad              True (default): a clip with no speech returns "" without running the model (it is still billed
                          for its length). False if you already remove silence.
-        response_format  "json" (default) or "text"; `Transcription.text` is the text either way.
+        response_format  "json" (default), "text" or "verbose_json"; `Transcription.text` is the text in every case.
+                         "verbose_json" also fills `language`, `duration`, `segments` (always [] today) and `words`.
+        timestamp_granularities  ["word"] (with response_format="verbose_json" only): `Transcription.words` is a list of
+                         `TranscriptionWord(word, start, end)`, times in seconds from the start of your clip. "segment" is
+                         accepted and `segments` stays empty: segment timestamps are not available.
         temperature      0 to 1.
 
         Returns `Transcription(text, audio_seconds)`; `audio_seconds` is the billed length from the
@@ -79,7 +83,8 @@ class Audio:
         `NotEnabled`, `RateLimited`, `InvalidRequest`, ...).
         """
         return await asyncio.to_thread(stt.transcribe_blocking, self._client, file, language=language, prompt=prompt,
-                                       vad=vad, response_format=response_format, temperature=temperature, model=model)
+                                       vad=vad, response_format=response_format, temperature=temperature, model=model,
+                                       timestamp_granularities=timestamp_granularities)
 
     def transcribe_stream(self, *, language: str | None = None, sample_rate: int = 16000, model: str = stt.MODEL,
                           on_segment=None) -> "stt.TranscribeStream":

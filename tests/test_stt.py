@@ -149,7 +149,10 @@ def test_transcribe_error_without_json_body_uses_status():
 
 def test_transcribe_validates_before_sending():
     client = Newera(api_key="k", base_url="http://127.0.0.1:1")
-    for kw in ({"response_format": "srt"}, {"vad": "yes"}, {"temperature": 2}):
+    for kw in ({"response_format": "srt"}, {"vad": "yes"}, {"temperature": 2},
+               {"timestamp_granularities": ["word"]},                                    # needs verbose_json
+               {"response_format": "json", "timestamp_granularities": ["word"]},
+               {"response_format": "verbose_json", "timestamp_granularities": ["char"]}):
         with pytest.raises(ValueError):
             run(client.audio.transcribe(b"RIFFxxxx", **kw))
     with pytest.raises(ValueError):
@@ -158,6 +161,68 @@ def test_transcribe_validates_before_sending():
         run(client.audio.transcribe(123))
     with pytest.raises(AuthenticationError):
         run(Newera(api_key="", base_url="http://127.0.0.1:1").audio.transcribe(b"RIFFxxxx"))
+
+
+VERBOSE = {"task": "transcribe", "language": "auto", "duration": 1.32, "text": "Hello, I can hear you.", "segments": [],
+           "words": [{"word": "Hello,", "start": 0.16, "end": 0.48}, {"word": "I", "start": 0.56, "end": 0.64}]}
+
+
+def test_transcribe_verbose_json_words():
+    from newera import TranscriptionWord
+    with FakeHttp() as srv:
+        srv.reply = (200, VERBOSE, {"x-newera-audio-seconds": "1.320"})
+        result = run(Newera(api_key="k", base_url=srv.base_url).audio.transcribe(
+            b"RIFFxxxx", response_format="verbose_json", timestamp_granularities=["word"]))
+    form = srv.requests[0]["form"]
+    assert form["response_format"] == "verbose_json" and form["timestamp_granularities[]"] == "word"
+    assert result.text == "Hello, I can hear you." and result.audio_seconds == 1.32
+    assert (result.language, result.duration, result.segments) == ("auto", 1.32, [])
+    assert result.words == [TranscriptionWord("Hello,", 0.16, 0.48), TranscriptionWord("I", 0.56, 0.64)]
+
+
+def test_transcribe_two_granularities_are_two_fields_and_a_string_works():
+    with FakeHttp() as srv:
+        srv.reply = (200, VERBOSE, {})
+        client = Newera(api_key="k", base_url=srv.base_url)
+        run(client.audio.transcribe(b"RIFFxxxx", response_format="verbose_json", timestamp_granularities=["word", "segment", "word"]))
+        run(client.audio.transcribe(b"RIFFxxxx", response_format="verbose_json", timestamp_granularities="word"))
+    # the fake keeps the last value of a repeated field; the raw body has both
+    assert srv.requests[0]["form"]["timestamp_granularities[]"] == "segment"
+    assert srv.requests[1]["form"]["timestamp_granularities[]"] == "word"
+
+
+def test_transcribe_verbose_json_without_granularity_has_no_words():
+    with FakeHttp() as srv:
+        srv.reply = (200, {k: v for k, v in VERBOSE.items() if k != "words"}, {})
+        result = run(Newera(api_key="k", base_url=srv.base_url).audio.transcribe(b"RIFFxxxx", response_format="verbose_json"))
+    assert "timestamp_granularities[]" not in srv.requests[0]["form"]
+    assert result.words is None and result.text == "Hello, I can hear you."
+
+
+def test_transcribe_json_keeps_old_result_shape():
+    with FakeHttp() as srv:
+        result = run(Newera(api_key="k", base_url=srv.base_url).audio.transcribe(b"RIFFxxxx"))
+    assert (result.words, result.language, result.duration, result.segments) == (None, None, None, [])
+
+
+def test_transcribe_verbose_json_bad_body_and_odd_words():
+    from newera import AvatarError
+    with FakeHttp() as srv:
+        srv.reply = (200, "not json", {})
+        with pytest.raises(AvatarError) as exc:
+            run(Newera(api_key="k", base_url=srv.base_url).audio.transcribe(b"RIFFxxxx", response_format="verbose_json"))
+        assert exc.value.code == "bad_response"
+        srv.reply = (200, {"text": "a", "words": [{"word": "a", "start": 0, "end": 1}, "junk", {"start": 1}]}, {})
+        result = run(Newera(api_key="k", base_url=srv.base_url).audio.transcribe(
+            b"RIFFxxxx", response_format="verbose_json", timestamp_granularities=["word"]))
+    assert [(w.word, w.start, w.end) for w in result.words] == [("a", 0.0, 1.0)]
+
+
+def test_transcribe_server_refusal_of_verbose_json_is_invalid_request():
+    with FakeHttp() as srv:
+        srv.reply = (400, {"error": {"code": None, "message": "newera-stt cannot return verbose_json."}}, {})
+        with pytest.raises(InvalidRequest):
+            run(Newera(api_key="k", base_url=srv.base_url).audio.transcribe(b"RIFFxxxx", response_format="verbose_json"))
 
 
 def test_transcribe_unreachable_is_connection_error():

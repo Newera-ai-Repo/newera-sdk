@@ -474,13 +474,27 @@ result = await client.audio.transcribe("meeting.wav", language="ar")        # a 
 print(result.text, result.audio_seconds)                                     # audio_seconds: the billed length
 ```
 
-`transcribe(file, *, language=None, prompt=None, vad=True, response_format="json", temperature=None)` returns
-`Transcription(text, audio_seconds)`. Leave `language` out and it is detected from the audio, or send a two-letter code
+`transcribe(file, *, language=None, prompt=None, vad=True, response_format="json", temperature=None,
+timestamp_granularities=None)` returns `Transcription(text, audio_seconds, language, duration, segments, words)`. Leave `language` out and it is detected from the audio, or send a two-letter code
 (`ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi`, `zh`) to fix it; a code with a region
 (`ar-SA`) is read as `ar`, any other value raises `InvalidRequest`. `prompt` is accepted but has no effect. With `vad=True`
 (the default) a clip with no speech returns `""` without running the model, and is still billed for its length; pass
 `vad=False` if you already remove silence. Files are wav, mp3, m4a, ogg, flac or webm, up to 25 MB and 60 minutes. Errors raise the same
 exceptions as the rest of the SDK (`AuthenticationError`, `InsufficientQuota`, `NotEnabled`, `RateLimited`, `InvalidRequest`).
+
+### Word-level timestamps
+
+```python
+result = await client.audio.transcribe("meeting.wav", response_format="verbose_json",
+                                       timestamp_granularities=["word"])
+for w in result.words:                                  # TranscriptionWord(word, start, end), seconds
+    print("%.2f-%.2f %s" % (w.start, w.end, w.word))   # 0.16-0.48 Hello,
+```
+
+`timestamp_granularities=["word"]` works only with `response_format="verbose_json"` (anything else raises `ValueError`).
+Times are seconds from the start of your clip, at about 80 ms resolution. `result.language` is the code you sent, or `"auto"`
+when you left the language to detection; `result.duration` is the clip length; `result.segments` is always `[]`
+(segment timestamps are not available). Live streaming does not return word timestamps.
 
 ### Live: `client.audio.transcribe_stream`
 
@@ -656,6 +670,7 @@ real avatar and is skipped unless `NEWERA_API_KEY` is set (use a key enabled for
 
 Full list: [CHANGELOG.md](CHANGELOG.md).
 
+* 0.11.0: word-level timestamps in speech to text: `transcribe(..., response_format="verbose_json", timestamp_granularities=["word"])`, `TranscriptionWord`, `Transcription.words/language/duration/segments`. Additive.
 * 0.10.1: `Word.approximate` (per-word flag; default False). Additive.
 * 0.10.0: word timings in render-text: `LineWords`, `Word`, `call.on_line_words`, `line.words`, `connect(word_timings=False)`. Additive.
 * 0.9.0: speech to text: `client.audio.transcribe(...)` for files and `client.audio.transcribe_stream(...)` for live audio
