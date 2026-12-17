@@ -9,7 +9,7 @@ from .avatar import (AudioDelta, Availability, AvatarBusy, AvatarCall, AvatarErr
                      InsufficientQuota, Interrupted, InvalidRequest, Line, LineDone, LineError, LinePiece, LineStarted, LineWords, Word, NotEnabled, OtherEvent, RateLimited,
                      ReplyText, ReplyTextDelta, ResponseDone, SessionSummary, SpeechStarted, SpeechStopped,
                      Timeline, TransportUnavailable, Unavailable, UserTranscript, VideoChunk, WrongMode, WrongTransport,
-                     LiveKitRoom, LiveKitJoin, LiveKitDisconnected, ByoRefused, DEFAULT_TRANSPORT, TRANSPORTS)
+                     LiveKitRoom, LiveKitJoin, LiveKitDisconnected, ByoRefused, DEFAULT_TRANSPORT, TRANSPORTS, LANGUAGES)
 from .client import Newera
 from .speech import Audio
 from .stt import Done, Segment, StreamError, TranscribeStream, Transcription, TranscriptionWord
@@ -34,5 +34,5 @@ __all__ = ["VoiceAgent", "Call", "Event", "Reply", "ToolSpec", "NeweraError", "D
            "ErrorEvent", "OtherEvent",
            "AvatarError", "InvalidRequest", "AuthenticationError", "InsufficientQuota", "NotEnabled",
            "CallTimeLimit", "RateLimited", "AvatarBusy", "AvatarUnavailable",
-           "WrongMode", "WrongTransport", "TransportUnavailable", "LiveKitRoom", "LineWords", "Word", "LiveKitJoin", "LiveKitDisconnected", "ByoRefused", "DEFAULT_TRANSPORT", "TRANSPORTS", "LineError", "Line", "LineStarted", "LineDone", "LinePiece", "LipSyncPlayer", "H264Decoder", "DecodedFrame"]
-__version__ = "0.11.0"
+           "WrongMode", "WrongTransport", "TransportUnavailable", "LiveKitRoom", "LineWords", "Word", "LiveKitJoin", "LiveKitDisconnected", "ByoRefused", "DEFAULT_TRANSPORT", "TRANSPORTS", "LANGUAGES", "LineError", "Line", "LineStarted", "LineDone", "LinePiece", "LipSyncPlayer", "H264Decoder", "DecodedFrame"]
+__version__ = "0.12.0"

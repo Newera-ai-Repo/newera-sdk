@@ -174,7 +174,38 @@ def test_bad_arguments_raise_before_connecting():
     with pytest.raises(ValueError):
         client.avatar.connect(voice="robot", transport="websocket")
     with pytest.raises(ValueError):
-        client.avatar.connect(language="fr", transport="websocket")
+        client.avatar.connect(language="ru", transport="websocket")
+
+
+def test_language_accepts_the_14_and_auto():
+    from newera import LANGUAGES
+    from newera.avatar import normalize_language
+    assert LANGUAGES == ("ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh")
+    for code in LANGUAGES:
+        assert build_session(language=code)["newera"] == {"detect_language": code}
+    for given, want in (("FR", "fr"), (" ja ", "ja"), ("pt-BR", "pt"), ("zh_Hans", "zh")):
+        assert normalize_language(given) == want
+        assert build_session(language=given)["newera"] == {"detect_language": want}
+    for auto in (None, "", "auto", "AUTO"):
+        assert "newera" not in build_session(language=auto)
+    for bad in ("ru", "arabic", "fra", "e", 5, ["en"], "ar sa"):
+        with pytest.raises(ValueError):
+            normalize_language(bad)
+        with pytest.raises(ValueError):
+            build_session(language=bad)
+    client = Newera(api_key="k")
+    for code in ("fr", "auto"):                      # a fixed language / auto pass the argument check (no socket opened here)
+        client.avatar.connect(language=code, transport="websocket")
+
+
+def test_cli_language_choices():
+    from newera.cli import build_parser
+    p = build_parser()
+    for code in ("auto", "ar", "en", "fr", "zh", "vi"):
+        assert p.parse_args(["avatar", "--language", code]).language == code
+    assert p.parse_args(["avatar"]).language is None
+    with pytest.raises(SystemExit):
+        p.parse_args(["avatar", "--language", "ru"])
 
 
 def test_ws_url_from_base_url():

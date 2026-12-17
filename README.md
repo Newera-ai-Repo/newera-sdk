@@ -76,7 +76,7 @@ Your microphone is the caller, your speaker plays the avatar, a window shows the
 printed in the terminal. **Use headphones**, or the avatar hears itself and interrupts. Press Ctrl+C (or Esc, or
 close the window) to end the call. On macOS the terminal asks once for microphone access.
 
-Options: `--voice male|female`, `--language ar|en` (default: detected on every turn), `--model newera-s2s-mini`,
+Options: `--voice male|female`, `--language auto|ar|de|el|en|es|fr|it|ja|ko|nl|pl|pt|vi|zh` (default: `auto`, follows whatever the caller speaks), `--model newera-s2s-mini`,
 `--instructions "..."`, `--image me.jpg` (your own face; only of a person who agreed to be animated),
 `--idle-video`, `--record call.mp4`, `--no-window`, `--mute`, and `--input-file question.wav` to replay a WAV
 as the caller instead of the microphone. The same from Python: `from newera import talk; talk(voice="male")`.
@@ -102,8 +102,7 @@ asyncio.run(main())
 [`examples/avatar_quickstart.py`](examples/avatar_quickstart.py) is this, complete.
 
 `client.avatar.connect(...)` takes `avatar` (a preset face, `"lama"`), `image` (your own photo: a path, bytes or
-base64), `voice` (`"male"` or `"female"`, independent of the face), `language` (`"ar"`, `"en"`, or `None` to
-detect), `model` (`"newera-s2s"` or `"newera-s2s-mini"`), `idle_video` (also stream the face while it listens),
+base64), `voice` (`"male"` or `"female"`, independent of the face), `language` (one of `ar de el en es fr it ja ko nl pl pt vi zh` to fix the call's language, or `None` / `"auto"` to follow whatever the caller speaks), `model` (`"newera-s2s"` or `"newera-s2s-mini"`), `idle_video` (also stream the face while it listens),
 `instructions`, `record` (keep the video so `save_mp4` works; needs `transport="websocket"`), `transport`
 (`"livekit"` by default, or `"websocket"`: see [Transport](#transport)), and any other realtime `session.update`
 setting as a keyword (`turn_detection=...`, `tools=...`).
@@ -670,6 +669,7 @@ real avatar and is skipped unless `NEWERA_API_KEY` is set (use a key enabled for
 
 Full list: [CHANGELOG.md](CHANGELOG.md).
 
+* 0.12.0: calls follow the caller in any of 14 languages (`language=None`, the default) or can be fixed to one: `language`/`--language` take `ar de el en es fr it ja ko nl pl pt vi zh` and `"auto"`; `newera.LANGUAGES`. Additive.
 * 0.11.0: word-level timestamps in speech to text: `transcribe(..., response_format="verbose_json", timestamp_granularities=["word"])`, `TranscriptionWord`, `Transcription.words/language/duration/segments`. Additive.
 * 0.10.1: `Word.approximate` (per-word flag; default False). Additive.
 * 0.10.0: word timings in render-text: `LineWords`, `Word`, `call.on_line_words`, `line.words`, `connect(word_timings=False)`. Additive.

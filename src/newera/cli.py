@@ -12,6 +12,7 @@ import argparse
 import sys
 
 from . import __version__
+from .avatar import LANGUAGES
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -25,7 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--avatar", default="lama", help="a preset face (default: lama)")
     a.add_argument("--image", help="your own face: a JPEG, PNG or WebP of one person who agreed to be animated")
     a.add_argument("--voice", default="female", choices=["male", "female"], help="the voice, independent of the face")
-    a.add_argument("--language", choices=["ar", "en"], help="fix the call's language (default: detected on every turn)")
+    a.add_argument("--language", choices=["auto", *LANGUAGES], metavar="LANG",
+                   help="fix the call's language to one of: %s (default: auto, follows whatever the caller speaks)" % " ".join(LANGUAGES))
     a.add_argument("--model", default="newera-s2s", choices=["newera-s2s", "newera-s2s-mini"])
     a.add_argument("--instructions", help="what the avatar is and how it answers")
     a.add_argument("--idle-video", action="store_true", help="also show the face while it listens (blinking, small movements)")
